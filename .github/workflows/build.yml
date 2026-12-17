@@ -1,4 +1,4 @@
-name: APK
+namename: APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -32,13 +32,16 @@ jobs:
               applicationId 'uz.jarvis'
               minSdk 26
               targetSdk 34
-              versionCode 1
-              versionName '1.0'
+              versionCode 2
+              versionName '2.0'
             }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <queries>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+            </queries>
             <application android:label="Jarvis">
               <activity android:name=".MainActivity" android:exported="true">
                 <intent-filter>
@@ -53,15 +56,28 @@ jobs:
           package uz.jarvis;
           import android.app.Activity;
           import android.os.Bundle;
-          import android.widget.TextView;
+          import android.speech.tts.TextToSpeech;
+          import android.widget.Button;
+          import java.util.Locale;
           public class MainActivity extends Activity {
+            TextToSpeech tts;
             protected void onCreate(Bundle b) {
               super.onCreate(b);
-              TextView t = new TextView(this);
-              t.setText("Salom, men Jarvisman");
-              t.setTextSize(28);
-              t.setPadding(40, 200, 40, 40);
-              setContentView(t);
+              Button btn = new Button(this);
+              btn.setText("Gapiring");
+              btn.setTextSize(28);
+              setContentView(btn);
+              tts = new TextToSpeech(this, s -> {
+                if (s == TextToSpeech.SUCCESS) {
+                  if (tts.setLanguage(new Locale("uz")) < 0)
+                    tts.setLanguage(new Locale("tr"));
+                  gapir();
+                }
+              });
+              btn.setOnClickListener(v -> gapir());
+            }
+            void gapir() {
+              tts.speak("Salom, men Jarvisman", TextToSpeech.QUEUE_FLUSH, null, "1");
             }
           }
           EOF
