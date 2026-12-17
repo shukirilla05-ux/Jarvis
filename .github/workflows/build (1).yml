@@ -1,0 +1,88 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Loyiha yaratish
+        run: |
+          mkdir -p app/src/main/java/uz/jarvis
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+            repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+            repositories { google(); mavenCentral() }
+          }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.0' }
+          android {
+            namespace 'uz.jarvis'
+            compileSdk 35
+            defaultConfig {
+              applicationId 'uz.jarvis'
+              minSdk 26
+              targetSdk 34
+              versionCode 2
+              versionName '2.0'
+            }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <queries>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+            </queries>
+            <application android:label="Jarvis">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/uz/jarvis/MainActivity.java <<'EOF'
+          package uz.jarvis;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.speech.tts.TextToSpeech;
+          import android.widget.Button;
+          import java.util.Locale;
+          public class MainActivity extends Activity {
+            TextToSpeech tts;
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              Button btn = new Button(this);
+              btn.setText("Gapiring");
+              btn.setTextSize(28);
+              setContentView(btn);
+              tts = new TextToSpeech(this, s -> {
+                if (s == TextToSpeech.SUCCESS) {
+                  if (tts.setLanguage(new Locale("uz")) < 0)
+                    tts.setLanguage(new Locale("tr"));
+                  gapir();
+                }
+              });
+              btn.setOnClickListener(v -> gapir());
+            }
+            void gapir() {
+              tts.speak("Salom, men Jarvisman", TextToSpeech.QUEUE_FLUSH, null, "1");
+            }
+          }
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
